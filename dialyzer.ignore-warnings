@@ -1,0 +1,4 @@
+# Dialyzer ignore warnings file
+# Add warnings to ignore here, one per line
+# Example:
+# Guard test is_binary(_) can never succeed

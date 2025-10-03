@@ -38,3 +38,6 @@ output/
 
 # Keep test fixtures
 !test/fixtures/
+
+# Dialyzer PLT files
+/priv/plts/
