@@ -1,0 +1,40 @@
+# Elixir build artifacts
+/_build/
+/cover/
+/deps/
+/doc/
+*.ez
+
+# Elixir crash dumps
+erl_crash.dump
+
+# Package tarballs
+ex_image_resizer-*.tar
+
+# Rust build artifacts
+/target/
+Cargo.lock
+
+# Rustler NIF artifacts
+/priv/native/
+
+# OS generated files
+.DS_Store
+._*
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Test output images (keep fixtures but ignore generated ones)
+test_output/
+output/
+*.resized.*
+
+# Keep test fixtures
+!test/fixtures/
