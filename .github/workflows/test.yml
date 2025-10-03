@@ -160,14 +160,12 @@ jobs:
   test-windows:
     runs-on: windows-2025
     name: Test on Windows
-    env:
-      ImageOS: win25
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
     - name: Set up Elixir
-      uses: erlef/setup-beam@v1
+      uses: erlef/setup-beam@566deebc640988a494af16ecdf6f820fe0d3fea4
       with:
         elixir-version: ${{ env.ELIXIR_VERSION }}
         otp-version: ${{ env.OTP_VERSION }}
