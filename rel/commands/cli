@@ -1,7 +1,10 @@
 #!/bin/sh
 
-# Custom command wrapper for ExImageResizer release
-# Usage: ./bin/ex_image_resizer resize <args>
+# Generic command wrapper for ExImageResizer release
+# This script handles all CLI commands (resize, info, thumbnail, etc.)
+# Usage: ./bin/ex_image_resizer <command> <args>
+#
+# The CLI module handles routing based on the first argument.
 
 RELEASE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 

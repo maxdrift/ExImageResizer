@@ -28,66 +28,65 @@ end
 
 ### Resize Types
 
-ExImageResizer supports four different resize types to handle various use cases:
+ExImageResizer supports four resize types:
 
-- **`:fit`** - Resize to fit within dimensions (maintains aspect ratio)
-- **`:fill`** - Resize to fill dimensions exactly (maintains aspect ratio, crops excess)
-- **`:exact`** - Resize to exact dimensions (ignores aspect ratio)
-- **`:thumbnail`** - Create thumbnail (fast, maintains aspect ratio)
+- **`fit`** - Resize to fit within dimensions (maintains aspect ratio)
+- **`fill`** - Resize to fill dimensions exactly (maintains aspect ratio, crops excess)
+- **`exact`** - Resize to exact dimensions (ignores aspect ratio)
+- **`thumbnail`** - Create thumbnail (fast, maintains aspect ratio)
 
 ### Basic Image Resizing
 
 ```elixir
-# Resize from binary data (defaults to :fit)
 {:ok, image_data} = File.read("input.jpg")
+
+# Resize from binary data (defaults to fit)
 {:ok, resized} = ExImageResizer.resize(image_data, 800, 600, "jpg")
 
-# Resize with specific type
-{:ok, resized} = ExImageResizer.resize_image_with_type(image_data, 800, 600, "jpg", :fill)
-
-# Resize file directly
-ExImageResizer.resize_file!("input.jpg", "output.jpg", 800, 600)
-```
-
-### Convenience Functions for Each Resize Type
-
-```elixir
-# Fit resize (maintains aspect ratio, fits within bounds)
+# Resize with specific type using convenience functions
 {:ok, fit_resized} = ExImageResizer.resize_fit(image_data, 800, 600, "jpg")
-
-# Fill resize (maintains aspect ratio, fills bounds, may crop)
 {:ok, fill_resized} = ExImageResizer.resize_fill(image_data, 800, 600, "jpg")
-
-# Exact resize (ignores aspect ratio)
 {:ok, exact_resized} = ExImageResizer.resize_exact(image_data, 800, 600, "jpg")
-
-# Thumbnail (fast, maintains aspect ratio)
 {:ok, thumbnail} = ExImageResizer.resize_thumbnail(image_data, 200, 200, "jpg")
+
+# Resize with specific type using core function
+{:ok, resized} = ExImageResizer.resize_image_with_type(image_data, 800, 600, "jpg", "fill")
 ```
 
 ### File Operations
 
 ```elixir
+# Resize file directly (defaults to fit)
+ExImageResizer.resize_file!("input.jpg", "output.jpg", 800, 600)
+
 # File operations with specific resize types
 ExImageResizer.resize_file_fit("input.jpg", "output_fit.jpg", 800, 600)
 ExImageResizer.resize_file_fill("input.jpg", "output_fill.jpg", 800, 600)
 ExImageResizer.resize_file_exact("input.jpg", "output_exact.jpg", 800, 600)
 ExImageResizer.resize_file_thumbnail("input.jpg", "output_thumb.jpg", 200, 200)
+
+# Using core function with type
+ExImageResizer.resize_file_with_type("input.jpg", "output.jpg", 800, 600, "fill")
 ```
 
 ### Thumbnail Generation
 
 ```elixir
-# Create thumbnail (legacy function)
 {:ok, image_data} = File.read("photo.jpg")
+
+# Create square thumbnail (convenience function)
 {:ok, thumbnail} = ExImageResizer.thumbnail(image_data, 150)
+
+# Create thumbnail with specific dimensions
+{:ok, thumbnail} = ExImageResizer.resize_thumbnail(image_data, 200, 200, "jpg")
 ```
 
 ### Image Information
 
 ```elixir
-# Get image dimensions
 {:ok, image_data} = File.read("image.png")
+
+# Get dimensions as tuple
 {:ok, width, height} = ExImageResizer.get_dimensions(image_data)
 
 # Get structured image info
@@ -97,8 +96,7 @@ ExImageResizer.resize_file_thumbnail("input.jpg", "output_thumb.jpg", 200, 200)
 
 ### Supported Formats
 
-- **Input**: JPEG, PNG, GIF, BMP, WebP
-- **Output**: JPEG, PNG, GIF, BMP, WebP
+- **Input/Output**: JPEG, PNG, GIF, BMP, WebP
 
 ## API Reference
 
@@ -113,13 +111,10 @@ ExImageResizer.resize_file_thumbnail("input.jpg", "output_thumb.jpg", 200, 200)
 
 ### Resize Type Functions
 
-- `resize_fit/4` - Resize to fit within dimensions (maintains aspect ratio)
-- `resize_fill/4` - Resize to fill dimensions exactly (maintains aspect ratio, crops excess)
-- `resize_exact/4` - Resize to exact dimensions (ignores aspect ratio)
-- `resize_thumbnail/4` - Create thumbnail (fast, maintains aspect ratio)
-
-### File Resize Type Functions
-
+- `resize_fit/4` - Resize to fit within dimensions
+- `resize_fill/4` - Resize to fill dimensions exactly
+- `resize_exact/4` - Resize to exact dimensions
+- `resize_thumbnail/4` - Create thumbnail
 - `resize_file_fit/4` - Resize file to fit within dimensions
 - `resize_file_fill/4` - Resize file to fill dimensions exactly
 - `resize_file_exact/4` - Resize file to exact dimensions
@@ -219,26 +214,16 @@ The release includes the Erlang runtime (ERTS), so **you don't need Elixir insta
    # Navigate to the release directory
    cd _build/prod/rel/ex_image_resizer
 
-   # Method 1: Use eval command directly
-   ./bin/ex_image_resizer eval 'ExImageResizer.CLI.main(["resize", "input.jpg", "output.jpg", "--width", "800", "--height", "600"])'
-   ./bin/ex_image_resizer eval 'ExImageResizer.CLI.main(["info", "input.jpg"])'
-   ./bin/ex_image_resizer eval 'ExImageResizer.CLI.main(["thumbnail", "input.jpg", "thumb.jpg", "--size", "150"])'
-
-   # Method 2: Use the wrapper script (copy from rel/scripts/ex_image_resizer_cli.sh)
-   # Copy the wrapper script to the release directory:
-   cp ../../../../rel/scripts/ex_image_resizer_cli.sh ./ex_image_resizer_cli
-   chmod +x ./ex_image_resizer_cli
-
-   # Then use it like a normal CLI:
-   ./ex_image_resizer_cli resize input.jpg output.jpg --width 800 --height 600
-   ./ex_image_resizer_cli info input.jpg
-   ./ex_image_resizer_cli thumbnail input.jpg thumb.jpg --size 150
+   # Use the custom commands (automatically available):
+   ./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
+   ./bin/ex_image_resizer info input.jpg
+   ./bin/ex_image_resizer thumbnail input.jpg thumb.jpg --size 150
    ```
 
 4. **Optional: Add to PATH** for system-wide access:
    ```bash
-   # Create a symlink to the wrapper script
-   sudo ln -s $(pwd)/ex_image_resizer_cli /usr/local/bin/ex_image_resizer
+   # Create a symlink to the release binary
+   sudo ln -s $(pwd)/bin/ex_image_resizer /usr/local/bin/ex_image_resizer
 
    # Now you can use it from anywhere:
    ex_image_resizer resize input.jpg output.jpg --width 800 --height 600

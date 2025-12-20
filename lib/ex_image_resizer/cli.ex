@@ -157,16 +157,13 @@ defmodule ExImageResizer.CLI do
         ) ::
           no_return()
   defp resize_file(input, output, width, height, resize_type, _format) do
+    # Format is inferred from output file extension by the NIF
     case ExImageResizer.resize_file_with_type(input, output, width, height, resize_type) do
       :ok ->
         IO.puts("Successfully resized #{input} to #{output} (#{width}x#{height}, #{resize_type})")
         System.halt(0)
 
       {:error, reason} ->
-        IO.puts(:stderr, "Error: Failed to resize image: #{reason}")
-        System.halt(1)
-
-      reason when is_atom(reason) ->
         IO.puts(:stderr, "Error: Failed to resize image: #{reason}")
         System.halt(1)
     end
@@ -196,6 +193,7 @@ defmodule ExImageResizer.CLI do
   @spec create_thumbnail_file(String.t(), String.t(), non_neg_integer(), String.t()) ::
           no_return()
   defp create_thumbnail_file(input, output, size, _format) do
+    # Format is inferred from output file extension by the NIF
     case ExImageResizer.resize_file_thumbnail(input, output, size, size) do
       :ok ->
         IO.puts("Successfully created thumbnail #{output} (#{size}x#{size})")
