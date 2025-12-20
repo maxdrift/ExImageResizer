@@ -1,4 +1,4 @@
-name: Build macOS Release
+name: Build Release
 
 on:
   push:
@@ -9,14 +9,31 @@ jobs:
   build:
     strategy:
       matrix:
-        arch: [x64, arm64]
         include:
-          - arch: x64
+          - platform: macos
+            arch: x64
             runner: macos-15-intel
             target: x86_64-apple-darwin
-          - arch: arm64
+            package_ext: tar.gz
+            package_cmd: tar -czf
+          - platform: macos
+            arch: arm64
             runner: macos-15
             target: aarch64-apple-darwin
+            package_ext: tar.gz
+            package_cmd: tar -czf
+          - platform: windows
+            arch: x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            package_ext: zip
+            package_cmd: powershell Compress-Archive
+          - platform: linux
+            arch: x64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            package_ext: tar.gz
+            package_cmd: tar -czf
     runs-on: ${{ matrix.runner }}
 
     steps:
@@ -60,17 +77,26 @@ jobs:
           MIX_ENV: prod
         run: mix release
 
-      - name: Package release
+      - name: Package release (Unix)
+        if: runner.os != 'Windows'
         run: |
           cd _build/prod/rel/ex_image_resizer
-          tar -czf ../../../../ex_image_resizer-macos-${{ matrix.arch }}-${{ github.ref_name }}.tar.gz .
+          ${{ matrix.package_cmd }} ../../../../ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }} .
           cd ../../../../
+
+      - name: Package release (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cd _build/prod/rel/ex_image_resizer
+          Compress-Archive -Path * -DestinationPath ..\..\..\..\ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }}
+          cd ..\..\..\..
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ex_image_resizer-macos-${{ matrix.arch }}
-          path: ex_image_resizer-macos-${{ matrix.arch }}-${{ github.ref_name }}.tar.gz
+          name: ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }}
           retention-days: 30
 
   create-release:
