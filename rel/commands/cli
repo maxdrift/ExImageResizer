@@ -5,24 +5,43 @@
 # Usage: ./bin/ex_image_resizer <command> <args>
 #
 # The CLI module handles routing based on the first argument.
+# This script prepends the command name (from the symlink) to the arguments.
 
-RELEASE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Find the release root by looking for the bin directory
+# The script can be in rel/commands/ (source) or lib/<app>-<version>/priv/commands/ (release)
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+RELEASE_ROOT="$SCRIPT_DIR"
+
+# Navigate up until we find bin/ex_image_resizer
+while [ ! -f "$RELEASE_ROOT/bin/ex_image_resizer" ] && [ "$RELEASE_ROOT" != "/" ]; do
+  RELEASE_ROOT="$(cd "$RELEASE_ROOT/.." && pwd)"
+done
+
+if [ ! -f "$RELEASE_ROOT/bin/ex_image_resizer" ]; then
+  echo "Error: Could not find release binary" >&2
+  exit 1
+fi
+
+# Get the command name from the script name (handles symlinks)
+COMMAND_NAME=$(basename "$0")
 
 # Convert arguments to Elixir list format with proper escaping
+# Use double quotes for strings (single quotes are charlists in Elixir)
 build_args() {
   printf "["
   first=1
   for arg in "$@"; do
     [ $first -eq 0 ] && printf ", "
     first=0
-    # Escape single quotes by replacing ' with '\''
-    escaped=$(printf '%s' "$arg" | sed "s/'/'\"'\"'/g")
-    printf "'%s'" "$escaped"
+    # Escape double quotes and backslashes for Elixir string
+    escaped=$(printf '%s' "$arg" | sed 's/\\/\\\\/g' | sed 's/"/\\"/g')
+    printf "\"%s\"" "$escaped"
   done
   printf "]"
 }
 
-ARGS=$(build_args "$@")
+# Prepend the command name to the arguments
+ARGS=$(build_args "$COMMAND_NAME" "$@")
 
 # Execute the CLI using eval
 exec "$RELEASE_ROOT/bin/ex_image_resizer" eval "ExImageResizer.CLI.main($ARGS)"
