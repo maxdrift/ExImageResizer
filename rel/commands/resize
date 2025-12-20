@@ -1,0 +1,25 @@
+#!/bin/sh
+
+# Custom command wrapper for ExImageResizer release
+# Usage: ./bin/ex_image_resizer resize <args>
+
+RELEASE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Convert arguments to Elixir list format with proper escaping
+build_args() {
+  printf "["
+  first=1
+  for arg in "$@"; do
+    [ $first -eq 0 ] && printf ", "
+    first=0
+    # Escape single quotes by replacing ' with '\''
+    escaped=$(printf '%s' "$arg" | sed "s/'/'\"'\"'/g")
+    printf "'%s'" "$escaped"
+  done
+  printf "]"
+}
+
+ARGS=$(build_args "$@")
+
+# Execute the CLI using eval
+exec "$RELEASE_ROOT/bin/ex_image_resizer" eval "ExImageResizer.CLI.main($ARGS)"

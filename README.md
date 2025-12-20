@@ -146,10 +146,232 @@ This library uses Rust NIFs for maximum performance:
 - Elixir 1.11+
 - Rust 1.70+ (for compilation)
 
+## Releases
+
+### Creating a Release
+
+This project uses Rust NIFs, which means releases must be built for the target platform. The NIFs are platform-specific and cannot be cross-compiled easily.
+
+#### Building a Release
+
+1. **On the target platform** (or a compatible one), ensure you have:
+   - Elixir 1.18+ and Erlang/OTP installed
+   - Rust toolchain installed (`rustc`, `cargo`)
+   - All project dependencies
+
+2. **Create the release**:
+
+**Using Makefile (recommended):**
+```bash
+# Development release
+make release
+
+# Production release
+make release-prod
+```
+
+**Using mix directly:**
+```bash
+# Install dependencies
+mix deps.get
+
+# Compile the project (this will compile Rust NIFs)
+mix compile
+
+# Create a release
+mix release
+```
+
+The release will be created in `_build/dev/rel/ex_image_resizer/` (or `_build/prod/rel/ex_image_resizer/` if using `MIX_ENV=prod`).
+
+#### Production Release
+
+For a production release with optimizations:
+
+**Using Makefile:**
+```bash
+make release-prod
+```
+
+**Using mix directly:**
+```bash
+MIX_ENV=prod mix deps.get --only prod
+MIX_ENV=prod mix compile
+MIX_ENV=prod mix release
+```
+
+#### Running the Release on Another Computer (No Elixir Required!)
+
+The release includes the Erlang runtime (ERTS), so **you don't need Elixir installed** on the target machine.
+
+1. **Copy the entire release directory** to the target computer:
+   ```bash
+   # The release directory contains everything needed
+   _build/prod/rel/ex_image_resizer/
+   ```
+
+2. **On the target computer**, you only need:
+   - The release directory (no Elixir, no Rust, no dependencies needed!)
+   - Compatible OS/architecture (same as build platform)
+
+3. **Run the CLI directly** (no Elixir installation required!):
+   ```bash
+   # Navigate to the release directory
+   cd _build/prod/rel/ex_image_resizer
+
+   # Method 1: Use eval command directly
+   ./bin/ex_image_resizer eval 'ExImageResizer.CLI.main(["resize", "input.jpg", "output.jpg", "--width", "800", "--height", "600"])'
+   ./bin/ex_image_resizer eval 'ExImageResizer.CLI.main(["info", "input.jpg"])'
+   ./bin/ex_image_resizer eval 'ExImageResizer.CLI.main(["thumbnail", "input.jpg", "thumb.jpg", "--size", "150"])'
+
+   # Method 2: Use the wrapper script (copy from rel/scripts/ex_image_resizer_cli.sh)
+   # Copy the wrapper script to the release directory:
+   cp ../../../../rel/scripts/ex_image_resizer_cli.sh ./ex_image_resizer_cli
+   chmod +x ./ex_image_resizer_cli
+
+   # Then use it like a normal CLI:
+   ./ex_image_resizer_cli resize input.jpg output.jpg --width 800 --height 600
+   ./ex_image_resizer_cli info input.jpg
+   ./ex_image_resizer_cli thumbnail input.jpg thumb.jpg --size 150
+   ```
+
+4. **Optional: Add to PATH** for system-wide access:
+   ```bash
+   # Create a symlink to the wrapper script
+   sudo ln -s $(pwd)/ex_image_resizer_cli /usr/local/bin/ex_image_resizer
+
+   # Now you can use it from anywhere:
+   ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
+   ```
+
+#### Platform-Specific Notes
+
+- **macOS**: Builds are architecture-specific (Intel vs Apple Silicon). Build on the target architecture.
+- **Linux**: Builds are generally distribution-agnostic, but glibc version matters. Build on a compatible Linux system.
+- **Windows**: Requires MSVC toolchain. Build on Windows.
+
+#### Using Docker for Cross-Platform Releases
+
+If you need to build for a different platform, use Docker:
+
+```bash
+# Example: Build Linux release on macOS
+docker run --rm -v $(pwd):/app -w /app elixir:1.18-alpine sh -c "apk add rust cargo && mix deps.get && MIX_ENV=prod mix release"
+```
+
+#### Release Contents
+
+The release includes:
+- Compiled Elixir BEAM files
+- Compiled Rust NIFs (`.so` on Linux/macOS, `.dll` on Windows)
+- All dependencies
+- Erlang runtime (if using `:include_erts: true`)
+
+#### Creating a Standalone Executable
+
+To create a more portable release, you can configure `mix.exs` to include the Erlang runtime:
+
+```elixir
+def project do
+  [
+    # ... existing config ...
+    releases: [
+      ex_image_resizer: [
+        include_erts: true,
+        include_executables_for: [:unix]  # or [:windows] for Windows
+      ]
+    ]
+  ]
+end
+```
+
+This makes the release completely self-contained and runnable without Erlang/Elixir installed on the target system.
+
+## CLI Usage
+
+The release includes a command-line interface for easy image resizing from the terminal.
+
+### Basic Commands
+
+```bash
+# Resize an image
+./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
+
+# Show image information
+./bin/ex_image_resizer info input.jpg
+
+# Create a thumbnail
+./bin/ex_image_resizer thumbnail input.jpg thumb.jpg --size 150
+```
+
+### Resize Options
+
+```bash
+# Resize with different resize types
+./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600 --type fit
+./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600 --type fill
+./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600 --type exact
+
+# Specify output format
+./bin/ex_image_resizer resize input.jpg output.png --width 800 --height 600 --format png
+```
+
+### Command Reference
+
+**Resize Command:**
+```bash
+ex_image_resizer resize <input> <output> --width <w> --height <h> [options]
+```
+
+Options:
+- `--width, -w <n>` - Target width in pixels (required)
+- `--height, -h <n>` - Target height in pixels (required)
+- `--type, -t <type>` - Resize type: fit, fill, exact, thumbnail (default: fit)
+- `--format, -f <fmt>` - Output format: jpg, png, gif, bmp, webp (default: auto-detect)
+
+**Info Command:**
+```bash
+ex_image_resizer info <input>
+```
+
+**Thumbnail Command:**
+```bash
+ex_image_resizer thumbnail <input> <output> [--size <s>]
+```
+
+Options:
+- `--size, -s <n>` - Size for thumbnail (default: 200)
+
+### Alternative: Using Escript
+
+You can also build an escript for a standalone executable:
+
+```bash
+# Build the escript
+mix escript.build
+
+# Run it directly
+./ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
+```
+
+The escript can be copied to any location in your PATH for system-wide access.
+
 ## Development
 
 ### Setup
 
+You can use either `mix` commands directly or the provided `Makefile` for convenience:
+
+**Using Makefile (recommended):**
+```bash
+# Install dependencies and compile
+make setup
+
+# Or step by step
+make compile
+```
+
+**Using mix directly:**
 ```bash
 # Install dependencies
 mix deps.get
@@ -160,12 +382,35 @@ mix compile
 
 ### Testing
 
+**Using Makefile:**
+```bash
+# Run tests
+make test
+
+# Run with coverage
+make test-cover
+```
+
+**Using mix directly:**
 ```bash
 # Run tests
 mix test
 
 # Run with coverage
 mix test --cover
+```
+
+### Other Makefile Commands
+
+The Makefile provides convenient shortcuts for common operations:
+
+```bash
+make help          # Show all available commands
+make release       # Create development release
+make release-prod  # Create production release
+make clean         # Clean build artifacts
+make dialyzer      # Run Dialyzer type checking
+make format        # Format code
 ```
 
 ## License
