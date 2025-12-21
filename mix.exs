@@ -74,13 +74,24 @@ defmodule ExImageResizer.MixProject do
         end
       end
 
-      # Recreate symlinks if they were lost during copy
+      # Recreate symlinks/copies if they were lost during copy
+      # On Windows, copy the file instead of creating symlinks (symlinks can cause issues with Compress-Archive)
+      cli_path = Path.join(commands_dir, "cli")
+
       ["info", "resize", "thumbnail"]
       |> Enum.each(fn cmd ->
         cmd_path = Path.join(commands_dir, cmd)
 
         unless File.exists?(cmd_path) do
-          File.ln_s("cli", cmd_path)
+          case :os.type() do
+            {:win32, _} ->
+              # On Windows, copy the file instead of symlinking
+              File.cp!(cli_path, cmd_path)
+
+            _ ->
+              # On Unix, use symlinks
+              File.ln_s("cli", cmd_path)
+          end
         end
       end)
     end

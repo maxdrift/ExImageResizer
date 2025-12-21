@@ -95,7 +95,9 @@ jobs:
         shell: pwsh
         run: |
           cd _build/prod/rel/ex_image_resizer
-          Compress-Archive -Path * -DestinationPath ..\..\..\..\ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }}
+          # Compress all files, excluding symlinks (which should be copies on Windows anyway)
+          $archivePath = "..\..\..\..\ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }}"
+          Get-ChildItem -Recurse -File | Compress-Archive -DestinationPath $archivePath -Force
           cd ..\..\..\..
 
       - name: Upload artifact
