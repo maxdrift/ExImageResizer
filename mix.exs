@@ -66,34 +66,43 @@ defmodule ExImageResizer.MixProject do
     source_dir = "rel/commands"
 
     if File.exists?(source_dir) do
-      File.cp_r!(source_dir, commands_dir)
-      # Ensure scripts are executable and recreate symlinks
-      for file <- Path.wildcard(Path.join(commands_dir, "*")) do
-        if File.regular?(file) do
-          File.chmod!(file, 0o755)
-        end
-      end
+      case :os.type() do
+        {:win32, _} ->
+          # On Windows, copy the .bat file and create copies for each command
+          bat_source = Path.join(source_dir, "cli.bat")
 
-      # Recreate symlinks/copies if they were lost during copy
-      # On Windows, copy the file instead of creating symlinks (symlinks can cause issues with Compress-Archive)
-      cli_path = Path.join(commands_dir, "cli")
+          if File.exists?(bat_source) do
+            File.cp!(bat_source, Path.join(commands_dir, "cli.bat"))
 
-      ["info", "resize", "thumbnail"]
-      |> Enum.each(fn cmd ->
-        cmd_path = Path.join(commands_dir, cmd)
-
-        unless File.exists?(cmd_path) do
-          case :os.type() do
-            {:win32, _} ->
-              # On Windows, copy the file instead of symlinking
-              File.cp!(cli_path, cmd_path)
-
-            _ ->
-              # On Unix, use symlinks
-              File.ln_s("cli", cmd_path)
+            ["info", "resize", "thumbnail"]
+            |> Enum.each(fn cmd ->
+              File.cp!(bat_source, Path.join(commands_dir, "#{cmd}.bat"))
+            end)
           end
-        end
-      end)
+
+          # Also copy the shell script in case it's needed
+          File.cp_r!(source_dir, commands_dir)
+
+        _ ->
+          # On Unix, copy shell scripts and create symlinks
+          File.cp_r!(source_dir, commands_dir)
+          # Ensure scripts are executable
+          for file <- Path.wildcard(Path.join(commands_dir, "*")) do
+            if File.regular?(file) do
+              File.chmod!(file, 0o755)
+            end
+          end
+
+          # Recreate symlinks if they were lost during copy
+          ["info", "resize", "thumbnail"]
+          |> Enum.each(fn cmd ->
+            cmd_path = Path.join(commands_dir, cmd)
+
+            unless File.exists?(cmd_path) do
+              File.ln_s("cli", cmd_path)
+            end
+          end)
+      end
     end
 
     # Modify the release binary to check for custom commands
@@ -102,18 +111,41 @@ defmodule ExImageResizer.MixProject do
     if File.exists?(bin_script) do
       content = File.read!(bin_script)
 
-      # Inject custom command check before the default case
-      # Insert the check right after the *) case label
-      custom_check =
-        "  *)\n    # Check for custom commands in priv/commands\n    COMMANDS_DIR=\"$RELEASE_ROOT/lib/$RELEASE_NAME-$RELEASE_VSN/priv/commands\"\n    if [ -f \"$COMMANDS_DIR/$1\" ]; then\n      CMD_NAME=\"$1\"\n      shift\n      exec \"$COMMANDS_DIR/$CMD_NAME\" \"$@\"\n    fi\n    \n    echo \"Usage:"
+      case :os.type() do
+        {:win32, _} ->
+          # On Windows, the binary is a .bat file - modify it differently
+          # Look for the default case in the batch file
+          pattern = ~r/(:default|goto :eof)/i
 
-      pattern = ~r/(  \*\))\s+echo "Usage:/
-      replacement = custom_check
+          custom_check =
+            "REM Check for custom commands in priv/commands\n" <>
+              "set \"COMMANDS_DIR=%RELEASE_ROOT%\\lib\\%RELEASE_NAME%-%RELEASE_VSN%\\priv\\commands\"\n" <>
+              "if exist \"%COMMANDS_DIR%\\%1.bat\" (\n" <>
+              "  set \"CMD_NAME=%1\"\n" <>
+              "  shift\n" <>
+              "  call \"%COMMANDS_DIR%\\%CMD_NAME%.bat\" %*\n" <>
+              "  exit /b %ERRORLEVEL%\n" <>
+              ")\n" <>
+              "goto :eof"
 
-      new_content = String.replace(content, pattern, replacement)
+          if String.match?(content, pattern) do
+            new_content = String.replace(content, pattern, custom_check, global: false)
+            File.write!(bin_script, new_content)
+          end
 
-      File.write!(bin_script, new_content)
-      File.chmod!(bin_script, 0o755)
+        _ ->
+          # On Unix, modify the shell script
+          custom_check =
+            "  *)\n    # Check for custom commands in priv/commands\n    COMMANDS_DIR=\"$RELEASE_ROOT/lib/$RELEASE_NAME-$RELEASE_VSN/priv/commands\"\n    if [ -f \"$COMMANDS_DIR/$1\" ]; then\n      CMD_NAME=\"$1\"\n      shift\n      exec \"$COMMANDS_DIR/$CMD_NAME\" \"$@\"\n    fi\n    \n    echo \"Usage:"
+
+          pattern = ~r/(  \*\))\s+echo "Usage:/
+          replacement = custom_check
+
+          new_content = String.replace(content, pattern, replacement)
+
+          File.write!(bin_script, new_content)
+          File.chmod!(bin_script, 0o755)
+      end
     end
 
     release

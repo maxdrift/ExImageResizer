@@ -210,9 +210,11 @@ The release includes the Erlang runtime (ERTS), so **you don't need Elixir insta
    - Compatible OS/architecture (same as build platform)
 
 3. **Run the CLI directly** (no Elixir installation required!):
+
+   **On Unix (macOS/Linux):**
    ```bash
    # Navigate to the release directory
-   cd _build/prod/rel/ex_image_resizer
+   cd ex_image_resizer
 
    # Use the custom commands (automatically available):
    ./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
@@ -220,12 +222,32 @@ The release includes the Erlang runtime (ERTS), so **you don't need Elixir insta
    ./bin/ex_image_resizer thumbnail input.jpg thumb.jpg --size 150
    ```
 
+   **On Windows:**
+   ```cmd
+   REM Navigate to the release directory
+   cd ex_image_resizer
+
+   REM Use the custom commands (automatically available):
+   bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600
+   bin\ex_image_resizer.bat info input.jpg
+   bin\ex_image_resizer.bat thumbnail input.jpg thumb.jpg --size 150
+   ```
+
 4. **Optional: Add to PATH** for system-wide access:
+
+   **On Unix:**
    ```bash
    # Create a symlink to the release binary
    sudo ln -s $(pwd)/bin/ex_image_resizer /usr/local/bin/ex_image_resizer
 
    # Now you can use it from anywhere:
+   ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
+   ```
+
+   **On Windows:**
+   ```cmd
+   REM Add the bin directory to your PATH environment variable, or create a shortcut
+   REM Then you can use it from anywhere:
    ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
    ```
 
