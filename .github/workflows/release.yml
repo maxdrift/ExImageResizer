@@ -26,11 +26,11 @@ jobs:
             image_os: macos15
           - platform: windows
             arch: x64
-            runner: windows-2025
+            runner: windows-2022
             target: x86_64-pc-windows-msvc
             package_ext: zip
             package_cmd: powershell Compress-Archive
-            image_os: win25
+            image_os: win22
           - platform: linux
             arch: x64
             runner: ubuntu-24.04
