@@ -149,8 +149,8 @@ defmodule ExImageResizer.MixProject do
 
       if is_batch_file do
         # It's a Windows batch file - modify it
-        pattern = ~r/(:default|goto :eof)/i
-
+        # Look for the default case or end of file marker
+        # The Windows release binary typically has a :default label or ends with goto :eof
         custom_check =
           "REM Check for custom commands in priv/commands\n" <>
             "set \"COMMANDS_DIR=%RELEASE_ROOT%\\lib\\%RELEASE_NAME%-%RELEASE_VSN%\\priv\\commands\"\n" <>
@@ -159,11 +159,27 @@ defmodule ExImageResizer.MixProject do
             "  shift\n" <>
             "  call \"%COMMANDS_DIR%\\%CMD_NAME%.bat\" %*\n" <>
             "  exit /b %ERRORLEVEL%\n" <>
-            ")\n" <>
-            "goto :eof"
+            ")\n"
 
-        if String.match?(content, pattern) do
-          new_content = String.replace(content, pattern, custom_check, global: false)
+        # Try multiple patterns to find insertion point
+        new_content =
+          cond do
+            String.match?(content, ~r/:default\s*\n/i) ->
+              String.replace(content, ~r/(:default\s*\n)/i, custom_check <> "\\1", global: false)
+
+            String.match?(content, ~r/goto :eof\s*$/m) ->
+              String.replace(content, ~r/(goto :eof\s*$)/m, custom_check <> "\\1", global: false)
+
+            String.match?(content, ~r/echo.*Usage.*\n/i) ->
+              String.replace(content, ~r/(echo.*Usage.*\n)/i, custom_check <> "\\1",
+                global: false
+              )
+
+            true ->
+              content
+          end
+
+        if new_content != content do
           File.write!(script_to_modify, new_content)
         end
       else
