@@ -228,13 +228,10 @@ The release includes the Erlang runtime (ERTS), so **you don't need Elixir insta
    cd ex_image_resizer
 
    REM Use the custom commands (automatically available):
-   REM Note: The binary may be named "ex_image_resizer" (no .bat extension)
-   bin\ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
-   bin\ex_image_resizer info input.jpg
-   bin\ex_image_resizer thumbnail input.jpg thumb.jpg --size 150
-
-   REM Or if .bat exists:
+   REM The release includes a .bat file for Windows execution
    bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600
+   bin\ex_image_resizer.bat info input.jpg
+   bin\ex_image_resizer.bat thumbnail input.jpg thumb.jpg --size 150
    ```
 
 4. **Optional: Add to PATH** for system-wide access:
@@ -289,7 +286,7 @@ def project do
     releases: [
       ex_image_resizer: [
         include_erts: true,
-        include_executables_for: [:unix]  # or [:windows] for Windows
+        include_executables_for: [:unix, :windows]  # Generates both Unix and Windows executables
       ]
     ]
   ]
@@ -317,6 +314,7 @@ The release includes a command-line interface for easy image resizing from the t
 
 ### Resize Options
 
+**On Unix:**
 ```bash
 # Resize with different resize types
 ./bin/ex_image_resizer resize input.jpg output.jpg --width 800 --height 600 --type fit
@@ -325,6 +323,28 @@ The release includes a command-line interface for easy image resizing from the t
 
 # Specify output format
 ./bin/ex_image_resizer resize input.jpg output.png --width 800 --height 600 --format png
+```
+
+**On Windows:**
+```cmd
+REM Resize with different resize types
+bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600 --type fit
+bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600 --type fill
+bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600 --type exact
+
+REM Specify output format
+bin\ex_image_resizer.bat resize input.jpg output.png --width 800 --height 600 --format png
+```
+
+**On Windows:**
+```cmd
+REM Resize with different resize types
+bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600 --type fit
+bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600 --type fill
+bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600 --type exact
+
+REM Specify output format
+bin\ex_image_resizer.bat resize input.jpg output.png --width 800 --height 600 --format png
 ```
 
 ### Command Reference

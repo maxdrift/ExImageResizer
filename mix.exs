@@ -18,7 +18,7 @@ defmodule ExImageResizer.MixProject do
       releases: [
         ex_image_resizer: [
           include_erts: true,
-          include_executables_for: [:unix],
+          include_executables_for: [:unix, :windows],
           steps: [:assemble, &copy_commands/1]
         ]
       ]
@@ -129,51 +129,55 @@ defmodule ExImageResizer.MixProject do
     end
 
     # Modify the release binary to check for custom commands
-    # On Windows, check for both .bat and no extension
+    # On Windows, the binary will be a .bat file when include_executables_for includes :windows
     bin_script = release.path |> Path.join("bin") |> Path.join(to_string(release.name))
     bin_script_bat = "#{bin_script}.bat"
 
-    # Try .bat first on Windows, then fall back to no extension
+    # Check which file exists (Windows will have .bat, Unix will have the script)
     script_to_modify =
-      case :os.type() do
-        {:win32, _} ->
-          if File.exists?(bin_script_bat), do: bin_script_bat, else: bin_script
-
-        _ ->
-          bin_script
+      cond do
+        File.exists?(bin_script_bat) -> bin_script_bat
+        File.exists?(bin_script) -> bin_script
+        true -> nil
       end
 
-    if File.exists?(script_to_modify) do
+    if script_to_modify do
       content = File.read!(script_to_modify)
 
-      case :os.type() do
-        {:win32, _} ->
-          # On Windows, the release binary is typically a shell script (not .bat)
-          # because it's built in a bash-like environment (Git Bash, WSL, etc.)
-          # So we modify it like a Unix shell script
-          custom_check =
-            "  *)\n    # Check for custom commands in priv/commands\n    COMMANDS_DIR=\"$RELEASE_ROOT/lib/$RELEASE_NAME-$RELEASE_VSN/priv/commands\"\n    if [ -f \"$COMMANDS_DIR/$1\" ]; then\n      CMD_NAME=\"$1\"\n      shift\n      exec \"$COMMANDS_DIR/$CMD_NAME\" \"$@\"\n    fi\n    \n    echo \"Usage:"
+      # Check if it's a batch file or shell script
+      is_batch_file = String.contains?(content, "@echo off") or String.contains?(content, "REM")
 
-          pattern = ~r/(  \*\))\s+echo "Usage:/
-          replacement = custom_check
+      if is_batch_file do
+        # It's a Windows batch file - modify it
+        pattern = ~r/(:default|goto :eof)/i
 
-          new_content = String.replace(content, pattern, replacement)
+        custom_check =
+          "REM Check for custom commands in priv/commands\n" <>
+            "set \"COMMANDS_DIR=%RELEASE_ROOT%\\lib\\%RELEASE_NAME%-%RELEASE_VSN%\\priv\\commands\"\n" <>
+            "if exist \"%COMMANDS_DIR%\\%1.bat\" (\n" <>
+            "  set \"CMD_NAME=%1\"\n" <>
+            "  shift\n" <>
+            "  call \"%COMMANDS_DIR%\\%CMD_NAME%.bat\" %*\n" <>
+            "  exit /b %ERRORLEVEL%\n" <>
+            ")\n" <>
+            "goto :eof"
 
+        if String.match?(content, pattern) do
+          new_content = String.replace(content, pattern, custom_check, global: false)
           File.write!(script_to_modify, new_content)
-          File.chmod!(script_to_modify, 0o755)
+        end
+      else
+        # It's a shell script (Unix or Windows with shell) - modify it
+        custom_check =
+          "  *)\n    # Check for custom commands in priv/commands\n    COMMANDS_DIR=\"$RELEASE_ROOT/lib/$RELEASE_NAME-$RELEASE_VSN/priv/commands\"\n    if [ -f \"$COMMANDS_DIR/$1\" ]; then\n      CMD_NAME=\"$1\"\n      shift\n      exec \"$COMMANDS_DIR/$CMD_NAME\" \"$@\"\n    fi\n    \n    echo \"Usage:"
 
-        _ ->
-          # On Unix, modify the shell script
-          custom_check =
-            "  *)\n    # Check for custom commands in priv/commands\n    COMMANDS_DIR=\"$RELEASE_ROOT/lib/$RELEASE_NAME-$RELEASE_VSN/priv/commands\"\n    if [ -f \"$COMMANDS_DIR/$1\" ]; then\n      CMD_NAME=\"$1\"\n      shift\n      exec \"$COMMANDS_DIR/$CMD_NAME\" \"$@\"\n    fi\n    \n    echo \"Usage:"
+        pattern = ~r/(  \*\))\s+echo "Usage:/
+        replacement = custom_check
 
-          pattern = ~r/(  \*\))\s+echo "Usage:/
-          replacement = custom_check
+        new_content = String.replace(content, pattern, replacement)
 
-          new_content = String.replace(content, pattern, replacement)
-
-          File.write!(script_to_modify, new_content)
-          File.chmod!(script_to_modify, 0o755)
+        File.write!(script_to_modify, new_content)
+        File.chmod!(script_to_modify, 0o755)
       end
     end
 
