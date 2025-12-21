@@ -11,10 +11,11 @@ REM Get the directory where this script is located
 set "SCRIPT_DIR=%~dp0"
 set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 
-REM Navigate up until we find bin\ex_image_resizer.bat
+REM Navigate up until we find bin\ex_image_resizer or bin\ex_image_resizer.bat
 set "RELEASE_ROOT=%SCRIPT_DIR%"
 :find_bin
-if exist "%RELEASE_ROOT%\bin\ex_image_resizer.bat" goto found_bin
+if exist "%RELEASE_ROOT%\bin\ex_image_resizer.bat" goto found_bat
+if exist "%RELEASE_ROOT%\bin\ex_image_resizer" goto found_bin
 set "RELEASE_ROOT=%RELEASE_ROOT%\.."
 if "%RELEASE_ROOT%"=="%RELEASE_ROOT:\..%" goto not_found
 goto find_bin
@@ -23,7 +24,15 @@ goto find_bin
 echo Error: Could not find release binary >&2
 exit /b 1
 
+:found_bat
+set "BIN_SCRIPT=%RELEASE_ROOT%\bin\ex_image_resizer.bat"
+goto found_common
+
 :found_bin
+set "BIN_SCRIPT=%RELEASE_ROOT%\bin\ex_image_resizer"
+goto found_common
+
+:found_common
 REM Get the command name from the script name (without .bat extension)
 set "COMMAND_NAME=%~n0"
 
@@ -53,4 +62,4 @@ if "%*"=="" (
 )
 
 REM Execute the CLI using eval
-"%RELEASE_ROOT%\bin\ex_image_resizer.bat" eval "ExImageResizer.CLI.main(!FULL_ARGS!)"
+"%BIN_SCRIPT%" eval "ExImageResizer.CLI.main(!FULL_ARGS!)"

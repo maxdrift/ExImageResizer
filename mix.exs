@@ -68,7 +68,33 @@ defmodule ExImageResizer.MixProject do
     if File.exists?(source_dir) do
       case :os.type() do
         {:win32, _} ->
-          # On Windows, copy the .bat file and create copies for each command
+          # On Windows, the release binary is often still a shell script (not .bat)
+          # So we copy the shell script and create copies/symlinks like Unix
+          # But also copy .bat files if they exist for direct Windows usage
+          File.cp_r!(source_dir, commands_dir)
+
+          # Ensure scripts are executable (works in Git Bash/WSL on Windows)
+          for file <- Path.wildcard(Path.join(commands_dir, "*")) do
+            if File.regular?(file) and not String.ends_with?(file, ".bat") do
+              File.chmod!(file, 0o755)
+            end
+          end
+
+          # Create copies of cli for each command (Windows doesn't support symlinks well)
+          cli_path = Path.join(commands_dir, "cli")
+
+          if File.exists?(cli_path) do
+            ["info", "resize", "thumbnail"]
+            |> Enum.each(fn cmd ->
+              cmd_path = Path.join(commands_dir, cmd)
+
+              unless File.exists?(cmd_path) do
+                File.cp!(cli_path, cmd_path)
+              end
+            end)
+          end
+
+          # Also copy .bat files if they exist (for direct Windows CMD usage)
           bat_source = Path.join(source_dir, "cli.bat")
 
           if File.exists?(bat_source) do
@@ -79,9 +105,6 @@ defmodule ExImageResizer.MixProject do
               File.cp!(bat_source, Path.join(commands_dir, "#{cmd}.bat"))
             end)
           end
-
-          # Also copy the shell script in case it's needed
-          File.cp_r!(source_dir, commands_dir)
 
         _ ->
           # On Unix, copy shell scripts and create symlinks
@@ -106,32 +129,38 @@ defmodule ExImageResizer.MixProject do
     end
 
     # Modify the release binary to check for custom commands
+    # On Windows, check for both .bat and no extension
     bin_script = release.path |> Path.join("bin") |> Path.join(to_string(release.name))
+    bin_script_bat = "#{bin_script}.bat"
 
-    if File.exists?(bin_script) do
-      content = File.read!(bin_script)
+    # Try .bat first on Windows, then fall back to no extension
+    script_to_modify =
+      case :os.type() do
+        {:win32, _} ->
+          if File.exists?(bin_script_bat), do: bin_script_bat, else: bin_script
+
+        _ ->
+          bin_script
+      end
+
+    if File.exists?(script_to_modify) do
+      content = File.read!(script_to_modify)
 
       case :os.type() do
         {:win32, _} ->
-          # On Windows, the binary is a .bat file - modify it differently
-          # Look for the default case in the batch file
-          pattern = ~r/(:default|goto :eof)/i
-
+          # On Windows, the release binary is typically a shell script (not .bat)
+          # because it's built in a bash-like environment (Git Bash, WSL, etc.)
+          # So we modify it like a Unix shell script
           custom_check =
-            "REM Check for custom commands in priv/commands\n" <>
-              "set \"COMMANDS_DIR=%RELEASE_ROOT%\\lib\\%RELEASE_NAME%-%RELEASE_VSN%\\priv\\commands\"\n" <>
-              "if exist \"%COMMANDS_DIR%\\%1.bat\" (\n" <>
-              "  set \"CMD_NAME=%1\"\n" <>
-              "  shift\n" <>
-              "  call \"%COMMANDS_DIR%\\%CMD_NAME%.bat\" %*\n" <>
-              "  exit /b %ERRORLEVEL%\n" <>
-              ")\n" <>
-              "goto :eof"
+            "  *)\n    # Check for custom commands in priv/commands\n    COMMANDS_DIR=\"$RELEASE_ROOT/lib/$RELEASE_NAME-$RELEASE_VSN/priv/commands\"\n    if [ -f \"$COMMANDS_DIR/$1\" ]; then\n      CMD_NAME=\"$1\"\n      shift\n      exec \"$COMMANDS_DIR/$CMD_NAME\" \"$@\"\n    fi\n    \n    echo \"Usage:"
 
-          if String.match?(content, pattern) do
-            new_content = String.replace(content, pattern, custom_check, global: false)
-            File.write!(bin_script, new_content)
-          end
+          pattern = ~r/(  \*\))\s+echo "Usage:/
+          replacement = custom_check
+
+          new_content = String.replace(content, pattern, replacement)
+
+          File.write!(script_to_modify, new_content)
+          File.chmod!(script_to_modify, 0o755)
 
         _ ->
           # On Unix, modify the shell script
@@ -143,8 +172,8 @@ defmodule ExImageResizer.MixProject do
 
           new_content = String.replace(content, pattern, replacement)
 
-          File.write!(bin_script, new_content)
-          File.chmod!(bin_script, 0o755)
+          File.write!(script_to_modify, new_content)
+          File.chmod!(script_to_modify, 0o755)
       end
     end
 

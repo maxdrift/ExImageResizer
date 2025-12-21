@@ -228,9 +228,13 @@ The release includes the Erlang runtime (ERTS), so **you don't need Elixir insta
    cd ex_image_resizer
 
    REM Use the custom commands (automatically available):
+   REM Note: The binary may be named "ex_image_resizer" (no .bat extension)
+   bin\ex_image_resizer resize input.jpg output.jpg --width 800 --height 600
+   bin\ex_image_resizer info input.jpg
+   bin\ex_image_resizer thumbnail input.jpg thumb.jpg --size 150
+
+   REM Or if .bat exists:
    bin\ex_image_resizer.bat resize input.jpg output.jpg --width 800 --height 600
-   bin\ex_image_resizer.bat info input.jpg
-   bin\ex_image_resizer.bat thumbnail input.jpg thumb.jpg --size 150
    ```
 
 4. **Optional: Add to PATH** for system-wide access:
