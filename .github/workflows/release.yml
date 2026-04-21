@@ -42,8 +42,13 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.job.target }}
 
+      # Workspace Cargo.toml at repo root places artifacts in <repo>/target by default.
+      # rustler-precompiled-action packages from native/image_resizer/target/<triple>/release,
+      # so force the target dir under project-dir or cp/tar fails (exit 1).
       - name: Build NIF tarball
         id: build
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/native/image_resizer/target
         uses: philss/rustler-precompiled-action@v1.1.5
         with:
           project-name: image_resizer
