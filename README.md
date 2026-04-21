@@ -146,6 +146,7 @@ This library uses Rust NIFs for maximum performance:
 This library ships via [rustler_precompiled](https://hexdocs.pm/rustler_precompiled): CI builds native binaries per OS/arch and attaches them to a GitHub Release. Dependents download the matching `.tar.gz` at compile time (no Rust on their build host).
 
 1. Tag the repo (e.g. `v0.2.0`). The workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) builds five targets (`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`) for NIF ABI **2.17** and uploads the tarballs to that release.
+   - The native crate **must** declare NIF ABI features on `rustler` (`default-features = false` plus `nif_version_2_*` in `[features]`). See [rustler_precompiled: Using different NIF versions](https://github.com/philss/rustler_precompiled/blob/main/TROUBLESHOOTING.md#using-different-nif-versions). Without this, `philss/rustler-precompiled-action` fails with “Missing setup of NIF features” / `nif_version_2_17` errors, and follow-up `tar` steps fail because no artifact was produced.
 2. After the workflow finishes, from this project root run:
 
    ```bash
