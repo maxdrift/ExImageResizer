@@ -16,7 +16,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     - name: Set up Elixir
       uses: erlef/setup-beam@v1
@@ -30,7 +30,7 @@ jobs:
         targets: x86_64-apple-darwin
 
     - name: Cache Rust dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: |
           ~/.cargo/bin/
@@ -43,7 +43,7 @@ jobs:
           ${{ runner.os }}-cargo-
 
     - name: Cache Mix dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: deps
         key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
@@ -65,7 +65,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     - name: Set up Elixir
       uses: erlef/setup-beam@v1
@@ -79,7 +79,7 @@ jobs:
         targets: aarch64-apple-darwin
 
     - name: Cache Rust dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: |
           ~/.cargo/bin/
@@ -92,7 +92,7 @@ jobs:
           ${{ runner.os }}-cargo-
 
     - name: Cache Mix dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: deps
         key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
@@ -114,7 +114,7 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     - name: Set up Elixir
       uses: erlef/setup-beam@v1
@@ -128,7 +128,7 @@ jobs:
         targets: x86_64-unknown-linux-gnu
 
     - name: Cache Rust dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: |
           ~/.cargo/bin/
@@ -141,7 +141,7 @@ jobs:
           ${{ runner.os }}-cargo-
 
     - name: Cache Mix dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: deps
         key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
@@ -162,7 +162,7 @@ jobs:
     name: Test on Windows
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     - name: Set up Elixir
       uses: erlef/setup-beam@566deebc640988a494af16ecdf6f820fe0d3fea4
@@ -177,7 +177,7 @@ jobs:
         targets: x86_64-pc-windows-msvc
 
     - name: Cache Rust dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: |
           ~/.cargo/bin/
@@ -190,7 +190,7 @@ jobs:
           ${{ runner.os }}-cargo-
 
     - name: Cache Mix dependencies
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: deps
         key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}

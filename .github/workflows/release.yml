@@ -32,7 +32,7 @@ jobs:
           - {target: aarch64-unknown-linux-gnu, os: ubuntu-latest, use-cross: true}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Resolve semver (strip leading v from tag)
         id: meta
@@ -45,31 +45,29 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.job.target }}
 
-      # Windows PATH prefers system32; its tar often breaks this step (gzip / paths). Use Git's GNU tar + coreutils.
-      - name: Prefer GNU tar from Git on Windows
-        if: runner.os == 'Windows'
-        shell: bash
-        run: echo "/c/Program Files/Git/usr/bin" >> "$GITHUB_PATH"
-
       # Workspace Cargo.toml at repo root places artifacts in <repo>/target by default.
       # rustler-precompiled-action packages from native/image_resizer/target/<triple>/release,
       # so force the target dir under project-dir or cp/tar fails (exit 1).
+      #
+      # The use-cross input must be an EMPTY STRING (not "false") when cross is not
+      # needed. Composite-action inputs are strings, and any non-empty string is truthy
+      # in the `${{ inputs.use-cross && ... }}` gate inside rustler-precompiled-action.
+      # Passing "false" would still trigger giantswarm/install-binary-action, whose tar
+      # invocation uses --wildcards (GNU-tar only) and fails on macOS/Windows BSD tar.
       - name: Build NIF tarball
         id: build
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/native/image_resizer/target
-          # macOS BSD tar can exit 1 when archiving .dylib with xattrs / AppleDouble; harmless elsewhere.
-          COPYFILE_DISABLE: "1"
         uses: philss/rustler-precompiled-action@v1.1.5
         with:
           project-name: image_resizer
           project-version: ${{ steps.meta.outputs.version }}
           target: ${{ matrix.job.target }}
           nif-version: ${{ matrix.nif }}
-          use-cross: ${{ matrix.job.use-cross == true }}
+          use-cross: ${{ matrix.job.use-cross == true && 'true' || '' }}
           project-dir: native/image_resizer
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: nif-${{ matrix.job.target }}-${{ matrix.nif }}
           path: ${{ steps.build.outputs.file-path }}
@@ -80,7 +78,7 @@ jobs:
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         continue-on-error: true
         with:
           pattern: nif-*
