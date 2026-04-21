@@ -42,6 +42,6 @@ output/
 # Dialyzer PLT files
 /priv/plts/
 
-# Output test images
-*.png
-*.jpg
+# Output test images (fixture JPEGs/PNGs under test/fixtures/ are tracked)
+/*.png
+/*.jpg
