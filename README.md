@@ -138,8 +138,28 @@ This library uses Rust NIFs for maximum performance:
 
 ## Requirements
 
-- Elixir 1.11+
-- Rust 1.70+ (for compilation)
+- Elixir 1.18+
+- **Rust** is required only when building the NIF from source (see below). Consumers that use published precompiled NIFs do not need Rust.
+
+## Precompiled NIFs (`rustler_precompiled`)
+
+This library ships via [rustler_precompiled](https://hexdocs.pm/rustler_precompiled): CI builds native binaries per OS/arch and attaches them to a GitHub Release. Dependents download the matching `.tar.gz` at compile time (no Rust on their build host).
+
+1. Tag the repo (e.g. `v0.2.0`). The workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) builds five targets (`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`) for NIF ABI **2.17** and uploads the tarballs to that release.
+2. After the workflow finishes, from this project root run:
+
+   ```bash
+   mix rustler_precompiled.download ExImageResizer --all --print
+   ```
+
+   Commit the generated `checksum-Elixir.ExImageResizer.exs` file to the repository.
+3. In dependent apps, remove `config :rustler_precompiled, :force_build, ex_image_resizer: true` (and optional `{:rustler, ...}`) once you rely on precompiled artifacts.
+
+Until the checksum file lists all targets, dependents should keep `config :rustler_precompiled, :force_build, ex_image_resizer: true` and an optional `{:rustler, "~> 0.37", optional: true}` dependency so Mix can compile the crate locally.
+
+### EXIF
+
+`ExImageResizer.exif/1` returns a map of EXIF fields (string keys from tag names) and a `:gps` map when GPS tags are present (including `latitude` / `longitude` in decimal degrees when parseable).
 
 ## Releases
 

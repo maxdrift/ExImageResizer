@@ -1,12 +1,14 @@
 [package]
 name = "image_resizer"
-version = "0.1.0"
+version = "0.2.0"
 authors = []
 edition = "2021"
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 rustler = "0.37.0"
 image = "0.25"
+exif = { package = "kamadak-exif", version = "0.6" }
+serde_json = "1.0"

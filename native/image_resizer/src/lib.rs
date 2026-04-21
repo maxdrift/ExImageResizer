@@ -1,6 +1,8 @@
 // native/image_resizer/src/lib.rs
+use exif::{Exif, Field, Reader, Tag, Value};
 use image::{imageops::FilterType, DynamicImage, ImageFormat, ImageReader};
 use rustler::{Binary, Env, Error, NewBinary};
+use serde_json::{json, Map as JsonMap, Value as JsonValue};
 use std::io::Cursor;
 
 // Type aliases for better readability
@@ -37,7 +39,117 @@ mod atoms {
         decode_error,
         encode_error,
         invalid_resize_type,
+        no_exif,
     }
+}
+
+fn field_display_string(field: &Field, exif: &Exif) -> String {
+    field.display_value().with_unit(exif).to_string()
+}
+
+fn dms_rationals_to_degrees(parts: &[exif::Rational]) -> Option<f64> {
+    if parts.len() < 3 {
+        return None;
+    }
+    let d = parts[0].to_f64();
+    let m = parts[1].to_f64();
+    let s = parts[2].to_f64();
+    Some(d + m / 60.0 + s / 3600.0)
+}
+
+fn gps_ref_char(field: Option<&Field>) -> Option<char> {
+    let f = field?;
+    match &f.value {
+        Value::Ascii(parts) if !parts.is_empty() && !parts[0].is_empty() => {
+            Some(parts[0][0] as char)
+        }
+        _ => None,
+    }
+}
+
+/// Returns (latitude, longitude) in decimal degrees when parseable.
+fn parse_gps_decimal(exif: &Exif) -> Option<(f64, f64)> {
+    let lat_field = exif.fields().find(|f| f.tag == Tag::GPSLatitude)?;
+    let ifd = lat_field.ifd_num;
+    let lat_deg = match &lat_field.value {
+        Value::Rational(parts) => dms_rationals_to_degrees(parts)?,
+        _ => return None,
+    };
+    let lon_field = exif.get_field(Tag::GPSLongitude, ifd)?;
+    let lon_deg = match &lon_field.value {
+        Value::Rational(parts) => dms_rationals_to_degrees(parts)?,
+        _ => return None,
+    };
+    let lat_ref = gps_ref_char(exif.get_field(Tag::GPSLatitudeRef, ifd)).unwrap_or('N');
+    let lon_ref = gps_ref_char(exif.get_field(Tag::GPSLongitudeRef, ifd)).unwrap_or('E');
+    let mut lat = lat_deg;
+    let mut lon = lon_deg;
+    if lat_ref == 'S' {
+        lat = -lat;
+    }
+    if lon_ref == 'W' {
+        lon = -lon;
+    }
+    Some((lat, lon))
+}
+
+fn exif_to_json(exif: &Exif) -> JsonValue {
+    let mut root = JsonMap::new();
+    let mut gps = JsonMap::new();
+
+    for field in exif.fields() {
+        let key = format!("{}", field.tag);
+        let s = field_display_string(field, exif);
+        let val = JsonValue::String(s);
+        if key.starts_with("GPS") {
+            gps.insert(key, val);
+        } else {
+            root.insert(key, val);
+        }
+    }
+
+    if let Some((lat, lon)) = parse_gps_decimal(exif) {
+        gps.insert("latitude".to_string(), json!(lat));
+        gps.insert("longitude".to_string(), json!(lon));
+    }
+
+    if let Some(alt_field) = exif.fields().find(|f| f.tag == Tag::GPSAltitude) {
+        if let Value::Rational(parts) = &alt_field.value {
+            if let Some(r) = parts.first() {
+                let mut meters = r.to_f64();
+                if let Some(ref_field) = exif.get_field(Tag::GPSAltitudeRef, alt_field.ifd_num) {
+                    if let Value::Byte(b) = &ref_field.value {
+                        if b.first() == Some(&1) {
+                            meters = -meters;
+                        }
+                    }
+                }
+                gps.insert("altitude".to_string(), json!(meters));
+            }
+        }
+    }
+
+    if !gps.is_empty() {
+        root.insert("gps".to_string(), JsonValue::Object(gps));
+    }
+
+    JsonValue::Object(root)
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+fn extract_exif_json<'a>(env: Env<'a>, image_data: ImageBinary<'a>) -> Result<(rustler::Atom, Binary<'a>), Error> {
+    let mut cursor = Cursor::new(&*image_data);
+    let exif = match Reader::new().read_from_container(&mut cursor) {
+        Ok(e) => e,
+        Err(_) => return Err(Error::Atom("no_exif")),
+    };
+
+    let json_val = exif_to_json(&exif);
+    let json_string = serde_json::to_string(&json_val).map_err(|_| Error::Atom("encode_error"))?;
+
+    let mut binary = NewBinary::new(env, json_string.len());
+    binary.as_mut_slice().copy_from_slice(json_string.as_bytes());
+    Ok((atoms::ok(), binary.into()))
 }
 
 // Helper functions for different resize types

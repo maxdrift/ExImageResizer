@@ -3,7 +3,23 @@ defmodule ExImageResizer do
   Elixir wrapper for Rust-based image resizing NIF.
   """
 
-  use Rustler, otp_app: :ex_image_resizer, crate: "image_resizer"
+  version = Mix.Project.config()[:version]
+
+  use RustlerPrecompiled,
+    otp_app: :ex_image_resizer,
+    crate: "image_resizer",
+    base_url: "https://github.com/maxdrift/ExImageResizer/releases/download/v#{version}",
+    # force_build is set by dependents via `config :rustler_precompiled, :force_build, ex_image_resizer: true`
+    # or `RUSTLER_PRECOMPILED_FORCE_BUILD_ALL=1`.
+    version: version,
+    nif_versions: ~w(2.17),
+    targets: ~w(
+      aarch64-apple-darwin
+      x86_64-apple-darwin
+      x86_64-pc-windows-msvc
+      x86_64-unknown-linux-gnu
+      aarch64-unknown-linux-gnu
+    )
 
   @doc """
   Resize an image from binary data using fit resize (maintains aspect ratio).
@@ -115,6 +131,35 @@ defmodule ExImageResizer do
   @spec get_dimensions(binary()) ::
           {:ok, non_neg_integer(), non_neg_integer()} | {:error, atom()} | atom()
   def get_dimensions(_image_data), do: :erlang.nif_error(:nif_not_loaded)
+
+  @doc false
+  @spec extract_exif_json(binary()) :: {:ok, binary()} | {:error, atom()} | atom()
+  def extract_exif_json(_image_data), do: :erlang.nif_error(:nif_not_loaded)
+
+  @doc """
+  Extract EXIF metadata from image bytes.
+
+  Returns a map with EXIF tag names as string keys (e.g. `"Make"`, `"Model"`).
+  When GPS tags are present, they are grouped under the `:gps` key (atom) as a nested map.
+  """
+  @spec exif(binary()) :: {:ok, map()} | {:error, atom()}
+  def exif(image_data) when is_binary(image_data) do
+    case normalize_result(extract_exif_json(image_data)) do
+      {:ok, json} ->
+        case Jason.decode(json) do
+          {:ok, decoded} when is_map(decoded) ->
+            gps = Map.get(decoded, "gps", %{})
+            decoded = Map.delete(decoded, "gps")
+            {:ok, Map.put(decoded, :gps, gps)}
+
+          {:error, _} ->
+            {:error, :invalid_exif_json}
+        end
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
 
   # Helper function to normalize NIF error responses
   defp normalize_result(result) when is_atom(result), do: {:error, result}

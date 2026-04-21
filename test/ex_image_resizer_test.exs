@@ -2,6 +2,7 @@ defmodule ExImageResizerTest do
   use ExUnit.Case, async: true
 
   @test_image_path "test/fixtures/test_image.jpg"
+  @exif_sample_path "test/fixtures/exif_sample.jpg"
   @output_path "test/output"
 
   setup_all do
@@ -12,6 +13,21 @@ defmodule ExImageResizerTest do
       # Clean up output files
       File.rm_rf(@output_path)
     end)
+  end
+
+  describe "exif/1" do
+    test "returns metadata map for JPEG with EXIF" do
+      {:ok, bin} = File.read(@exif_sample_path)
+      assert {:ok, meta} = ExImageResizer.exif(bin)
+      assert is_map(meta)
+      assert Map.has_key?(meta, :gps)
+      assert meta["DateTime"] == "2016-05-04 03:02:01"
+    end
+
+    test "returns error for image without EXIF" do
+      {:ok, bin} = File.read(@test_image_path)
+      assert {:error, :no_exif} = ExImageResizer.exif(bin)
+    end
   end
 
   describe "get_dimensions/1" do

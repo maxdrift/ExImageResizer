@@ -4,7 +4,7 @@ defmodule ExImageResizer.MixProject do
   def project do
     [
       app: :ex_image_resizer,
-      version: "0.1.0",
+      version: "0.2.0",
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       escript: escript(),
@@ -39,7 +39,9 @@ defmodule ExImageResizer.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:rustler, "~> 0.37.1"},
+      {:rustler, "~> 0.37", optional: true},
+      {:rustler_precompiled, "~> 0.8"},
+      {:jason, "~> 1.4"},
       {:dialyxir, "~> 1.4", only: [:dev], runtime: false}
     ]
   end

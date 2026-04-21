@@ -1,129 +1,83 @@
-name: Build Release
+# Build precompiled NIFs for all targets and attach them to the GitHub Release for the pushed tag (e.g. v0.2.0).
+#
+# After this workflow succeeds, from ex_image_resizer run:
+#   mix rustler_precompiled.download ExImageResizer --all --print
+# and commit checksum-Elixir.ExImageResizer.exs to the repository.
+name: Release precompiled NIFs
 
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
+
+permissions:
+  contents: write
 
 jobs:
   build:
+    name: ${{ matrix.job.target }} (nif ${{ matrix.nif }})
+    runs-on: ${{ matrix.job.os }}
     strategy:
+      fail-fast: false
       matrix:
-        include:
-          - platform: macos
-            arch: x64
-            runner: macos-15-intel
-            target: x86_64-apple-darwin
-            package_ext: tar.gz
-            package_cmd: tar -czf
-            image_os: macos15
-          - platform: macos
-            arch: arm64
-            runner: macos-15
-            target: aarch64-apple-darwin
-            package_ext: tar.gz
-            package_cmd: tar -czf
-            image_os: macos15
-          - platform: windows
-            arch: x64
-            runner: windows-2022
-            target: x86_64-pc-windows-msvc
-            package_ext: zip
-            package_cmd: powershell Compress-Archive
-            image_os: win22
-          - platform: linux
-            arch: x64
-            runner: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            package_ext: tar.gz
-            package_cmd: tar -czf
-            image_os: ubuntu24
-    runs-on: ${{ matrix.runner }}
+        nif: ["2.17"]
+        job:
+          - {target: aarch64-apple-darwin, os: macos-latest}
+          - {target: x86_64-apple-darwin, os: macos-13}
+          - {target: x86_64-pc-windows-msvc, os: windows-latest}
+          - {target: x86_64-unknown-linux-gnu, os: ubuntu-latest, use-cross: false}
+          - {target: aarch64-unknown-linux-gnu, os: ubuntu-latest, use-cross: true}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Elixir
-        uses: erlef/setup-beam@v1
-        with:
-          elixir-version: '1.18'
-          otp-version: '26'
-        env:
-          ImageOS: ${{ matrix.image_os }}
+      - name: Resolve semver (strip leading v from tag)
+        id: meta
+        shell: bash
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Rust
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          toolchain: stable
+          targets: ${{ matrix.job.target }}
 
-      - name: Cache Rust dependencies
-        uses: actions/cache@v4
+      - name: Build NIF tarball
+        id: build
+        uses: philss/rustler-precompiled-action@v1.1.5
         with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-${{ matrix.target }}-
+          project-name: image_resizer
+          project-version: ${{ steps.meta.outputs.version }}
+          target: ${{ matrix.job.target }}
+          nif-version: ${{ matrix.nif }}
+          use-cross: ${{ matrix.job.use-cross == true }}
+          project-dir: native/image_resizer
 
-      - name: Install dependencies
-        run: mix deps.get --only prod
-
-      - name: Compile project
-        env:
-          MIX_ENV: prod
-        run: mix compile
-
-      - name: Build release
-        env:
-          MIX_ENV: prod
-        run: mix release
-
-      - name: Package release (Unix)
-        if: runner.os != 'Windows'
-        run: |
-          cd _build/prod/rel/ex_image_resizer
-          ${{ matrix.package_cmd }} ../../../../ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }} .
-          cd ../../../../
-
-      - name: Package release (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          cd _build/prod/rel
-          # Compress the entire ex_image_resizer directory to preserve structure
-          # This ensures when extracted, it creates the ex_image_resizer folder
-          $archivePath = "..\..\..\ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }}"
-          Compress-Archive -Path ex_image_resizer -DestinationPath $archivePath -Force
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}
-          path: ex_image_resizer-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.ref_name }}.${{ matrix.package_ext }}
-          retention-days: 30
+          name: nif-${{ matrix.job.target }}-${{ matrix.nif }}
+          path: ${{ steps.build.outputs.file-path }}
 
-  create-release:
+  publish:
+    name: Publish to GitHub Release
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
     steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
+          pattern: nif-*
           path: artifacts
+          merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Collect tarballs
+        run: |
+          mkdir -p upload
+          find artifacts -type f -name "*.tar.gz" -exec cp {} upload/ \;
+          ls -la upload
+
+      - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*
-          draft: false
-          prerelease: false
+          files: upload/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

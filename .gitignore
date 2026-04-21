@@ -41,3 +41,7 @@ output/
 
 # Dialyzer PLT files
 /priv/plts/
+
+# Output test images
+*.png
+*.jpg
