@@ -1,4 +1,4 @@
-.PHONY: help setup compile test test-cover clean release release-prod dialyzer format check-libvips
+.PHONY: help setup compile test test-cover clean release release-prod dialyzer format check-libvips retag-latest retag-main
 
 # Default target
 help:
@@ -13,6 +13,10 @@ help:
 	@echo "  make dialyzer       - Run Dialyzer type checking"
 	@echo "  make format         - Format code with mix format"
 	@echo "  make check-libvips  - Check if libvips is installed"
+	@echo ""
+	@echo "Tags / GitHub releases (requires gh CLI):"
+	@echo "  make retag-latest     - Drop newest v* tag + release, recreate at HEAD, push"
+	@echo "  make retag-main       - Same but tag points at origin/main tip"
 
 # Setup: install dependencies and compile
 setup:
@@ -80,3 +84,17 @@ check-libvips:
 		echo "  Arch:    sudo pacman -S libvips"; \
 		exit 1; \
 	fi
+
+# Most recently created tag matching v* (see git-for-each-ref creatordate).
+retag-latest:
+	@command -v gh >/dev/null || { echo "gh (GitHub CLI) is required." >&2; exit 1; }; \
+	tag=$$(git for-each-ref --sort=-creatordate --format '%(refname:short)' 'refs/tags/v*' | head -1); \
+	if [ -z "$$tag" ]; then echo 'No tags matching v* found.' >&2; exit 1; fi; \
+	echo "Retagging $$tag at $$(git rev-parse --short HEAD)..."; \
+	git tag -d "$$tag" 2>/dev/null || true; \
+	if ! gh release delete "$$tag" --yes --cleanup-tag 2>/dev/null; then \
+	  git push origin ":refs/tags/$$tag" || true; \
+	fi; \
+	ver=$${tag#v}; \
+	git tag -a "$$tag" -m "Version $$ver"; \
+	git push origin "$$tag"
