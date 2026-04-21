@@ -58,6 +58,8 @@ jobs:
         id: build
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/native/image_resizer/target
+          # macOS BSD tar can exit 1 when archiving .dylib with xattrs / AppleDouble; harmless elsewhere.
+          COPYFILE_DISABLE: "1"
         uses: philss/rustler-precompiled-action@v1.1.5
         with:
           project-name: image_resizer
