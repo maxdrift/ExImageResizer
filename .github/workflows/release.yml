@@ -1,6 +1,9 @@
-# Build precompiled NIFs for all targets and attach them to the GitHub Release for the pushed tag (e.g. v0.2.0).
+# Build precompiled NIFs for all targets and attach them to a draft GitHub Release for the pushed tag (e.g. v0.2.0).
 #
-# After this workflow succeeds, from ex_image_resizer run:
+# The publish job runs even if some matrix rows fail so partial tarballs still land on the draft.
+# Publish the draft manually when every target is green.
+#
+# After assets look complete, from ex_image_resizer run:
 #   mix rustler_precompiled.download ExImageResizer --all --print
 # and commit checksum-Elixir.ExImageResizer.exs to the repository.
 name: Release precompiled NIFs
@@ -42,6 +45,12 @@ jobs:
           toolchain: stable
           targets: ${{ matrix.job.target }}
 
+      # Windows PATH prefers system32; its tar often breaks this step (gzip / paths). Use Git's GNU tar + coreutils.
+      - name: Prefer GNU tar from Git on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "/c/Program Files/Git/usr/bin" >> "$GITHUB_PATH"
+
       # Workspace Cargo.toml at repo root places artifacts in <repo>/target by default.
       # rustler-precompiled-action packages from native/image_resizer/target/<triple>/release,
       # so force the target dir under project-dir or cp/tar fails (exit 1).
@@ -64,25 +73,47 @@ jobs:
           path: ${{ steps.build.outputs.file-path }}
 
   publish:
-    name: Publish to GitHub Release
+    name: Draft GitHub Release (NIF assets)
     needs: build
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: nif-*
           path: artifacts
           merge-multiple: true
 
       - name: Collect tarballs
+        id: collect
         run: |
           mkdir -p upload
-          find artifacts -type f -name "*.tar.gz" -exec cp {} upload/ \;
-          ls -la upload
+          if [ -d artifacts ]; then
+            find artifacts -type f -name "*.tar.gz" -exec cp {} upload/ \;
+          fi
+          ls -la upload || true
+          count=$(find upload -maxdepth 1 -type f -name "*.tar.gz" 2>/dev/null | wc -l | tr -d ' ')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "Collected $count tarball(s)."
 
-      - name: Upload to GitHub Release
+      - name: Upload draft GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          draft: true
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }} (precompiled NIFs, draft)
+          body: |
+            Precompiled **rustler_precompiled** NIF archives for `${{ github.ref_name }}`.
+
+            | Item | Value |
+            |------|--------|
+            | Matrix job result | `${{ needs.build.result }}` |
+            | Tarballs attached | `${{ steps.collect.outputs.count }}` |
+
+            Some targets may be missing if a matrix row failed; re-run failed jobs, then refresh this draft.
+            When every expected `.tar.gz` is present, publish the draft and run `mix rustler_precompiled.download … --print` to refresh checksums.
           files: upload/*
+          fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
